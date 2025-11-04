@@ -1,24 +1,71 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
+import {
+  ThemeProvider as CustomThemeProvider,
+  useTheme,
+} from "@/context/ThemeContext";
+import {
+  DarkTheme,
+  DefaultTheme,
+  ThemeProvider,
+} from "@react-navigation/native";
+import { ConvexProvider, ConvexReactClient } from "convex/react";
+import { useFonts } from "expo-font";
+import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
+const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
+SplashScreen.preventAutoHideAsync();
 
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+if (!convexUrl) {
+  console.warn(
+    "EXPO_PUBLIC_CONVEX_URL is not set. Convex features will not work."
+  );
+}
+
+const convex = convexUrl
+  ? new ConvexReactClient(convexUrl, {
+      unsavedChangesWarning: false,
+    })
+  : null;
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const [fontsLoaded, fontError] = useFonts({
+    "Josefin Sans": require("@/assets/fonts/josefin_sans.ttf"),
+  });
 
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync();
+    }
+  }, [fontsLoaded, fontError]);
+
+  if (!fontsLoaded && !fontError) {
+    return null; // Keep showing splash screen
+  }
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-      </Stack>
-      <StatusBar style="auto" />
+    <CustomThemeProvider>
+      <ThemeProviderWrapper />
+    </CustomThemeProvider>
+  );
+}
+
+function ThemeProviderWrapper() {
+  const { isDark } = useTheme();
+  return (
+    <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
+      {convex && (
+        <ConvexProvider client={convex}>
+          <Stack>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen
+              name="modal"
+              options={{ presentation: "modal", title: "Modal" }}
+            />
+          </Stack>
+          <StatusBar style="auto" />
+        </ConvexProvider>
+      )}
     </ThemeProvider>
   );
 }

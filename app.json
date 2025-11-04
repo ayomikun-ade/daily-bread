@@ -26,6 +26,12 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      [
+        "expo-font",
+        {
+          "fonts": ["./assets/fonts/josefin_sans.ttf"]
+        }
+      ],
       "expo-router",
       [
         "expo-splash-screen",
@@ -40,9 +46,17 @@
         }
       ]
     ],
+
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "6afa5556-ce79-448a-b615-564c5940678b"
+      }
+    },
+    "owner": "ayomikun.dev"
   }
 }
