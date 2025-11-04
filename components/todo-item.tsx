@@ -41,7 +41,11 @@ export function TodoItem({
 
   return (
     <TouchableOpacity
-      style={[styles.container, isActive && styles.containerActive]}
+      style={[
+        styles.container,
+        isActive && styles.containerActive,
+        { borderBottomColor: isDark ? "#393A4B" : "#E3E4F1" },
+      ]}
       onLongPress={drag}
       delayLongPress={drag ? 200 : undefined}
       activeOpacity={0.8}
@@ -51,17 +55,17 @@ export function TodoItem({
         onPress={handleToggleTodo}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
       >
-        <Image source={require("@/assets/imgs/tick.png")} />
         {isCompleted ? (
-          <Image source={require("@/assets/imgs/tick.svg")} />
+          <Image
+            source={require("@/assets/imgs/tick.svg")}
+            style={styles.checkboxIcon}
+          />
         ) : (
-          <>
-            <Ionicons
-              name="radio-button-off"
-              size={20}
-              color={isDark ? "#393A4B" : "#E3E4F1"}
-            />
-          </>
+          <Ionicons
+            name="radio-button-off"
+            size={20}
+            color={isDark ? "#393A4B" : "#E3E4F1"}
+          />
         )}
       </TouchableOpacity>
       <View style={styles.textContainer}>
@@ -103,6 +107,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   todoItemText: {
+    fontFamily: "Josefin Sans",
     fontSize: 16,
     lineHeight: 24,
   },
@@ -113,5 +118,9 @@ const styles = StyleSheet.create({
   deleteButton: {
     marginLeft: "auto",
     padding: 4,
+  },
+  checkboxIcon: {
+    width: 20,
+    height: 20,
   },
 });

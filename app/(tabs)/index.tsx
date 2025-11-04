@@ -34,7 +34,6 @@ export default function HomeScreen() {
 
   const placeholderColor = isDark ? "#767992" : "#9495A5";
 
-  // Create a stable comparison key from todos
   const todosKey = JSON.stringify(
     todos.map((t) => ({
       id: t._id,
@@ -45,7 +44,6 @@ export default function HomeScreen() {
   );
 
   useEffect(() => {
-    // Skip if todos haven't actually changed
     if (previousTodosRef.current === todosKey) {
       return;
     }
@@ -70,7 +68,6 @@ export default function HomeScreen() {
     const hasNewItems = [...convexIds].some((id) => !localIds.has(id));
     const hasRemovedItems = [...localIds].some((id) => !convexIds.has(id));
 
-    // Check if any existing item properties have changed
     const hasPropertyChanges = localTodosOrder.some((localItem) => {
       const convexItem = convexMap.get(localItem._id);
       if (!convexItem) return false;
@@ -90,7 +87,6 @@ export default function HomeScreen() {
 
       setLocalTodosOrder([...preservedOrder, ...newItems]);
     } else if (hasPropertyChanges) {
-      // Update existing items with latest data from Convex, preserve order
       const updatedOrder = localTodosOrder.map((item) => {
         const updated = convexMap.get(item._id);
         return updated || item;
@@ -100,7 +96,6 @@ export default function HomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [todosKey]);
 
-  // Filter todos based on active filter
   const filteredTodos =
     localTodosOrder.length > 0
       ? localTodosOrder.filter((task) => {
@@ -325,8 +320,6 @@ const styles = StyleSheet.create({
   },
   todoListContainer: {
     borderRadius: 8,
-    // paddingHorizontal: 20,
-    // paddingVertical: 14,
   },
   footer: {
     flexDirection: "row",
@@ -349,7 +342,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    paddingVertical: 20,
+    paddingVertical: 15,
     paddingHorizontal: 20,
   },
   filterButton: {
