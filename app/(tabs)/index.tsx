@@ -1,109 +1,370 @@
+import { useMutation, useQuery } from "convex/react";
 import { Image } from "expo-image";
-import { Platform, StyleSheet } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
+import DraggableFlatList, {
+  RenderItemParams,
+  ScaleDecorator,
+} from "react-native-draggable-flatlist";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { HelloWave } from "@/components/hello-wave";
 import ParallaxScrollView from "@/components/parallax-scroll-view";
 import { ThemeToggleButton } from "@/components/theme-toggle-button";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { Link } from "expo-router";
+import { TodoItem } from "@/components/todo-item";
+import { useTheme } from "@/context/ThemeContext";
+import { api } from "@/convex/_generated/api";
+import { Ionicons } from "@expo/vector-icons";
+
+type Filter = "All" | "Active" | "Completed";
 
 export default function HomeScreen() {
+  const { isDark } = useTheme();
+  const [todo, setTodo] = useState("");
+  const [activeFilter, setActiveFilter] = useState<Filter>("All");
+  const [localTodosOrder, setLocalTodosOrder] = useState<any[]>([]);
+  const createTask = useMutation(api.tasks.create);
+  const clearCompleted = useMutation(api.tasks.clearCompleted);
+  const todos = useQuery(api.tasks.get) ?? [];
+  const previousTodosRef = useRef<string>("");
+
+  const incompleteTodos = todos.filter((task) => !task.isCompleted);
+  const itemsLeft = incompleteTodos.length;
+
+  // Create a stable comparison key from todos
+  const todosKey = JSON.stringify(
+    todos.map((t) => ({
+      id: t._id,
+      title: t.title,
+      isCompleted: t.isCompleted,
+      description: t.description,
+    }))
+  );
+
+  useEffect(() => {
+    // Skip if todos haven't actually changed
+    if (previousTodosRef.current === todosKey) {
+      return;
+    }
+
+    previousTodosRef.current = todosKey;
+
+    if (todos.length === 0) {
+      setLocalTodosOrder([]);
+      return;
+    }
+
+    if (localTodosOrder.length === 0) {
+      setLocalTodosOrder(todos);
+      return;
+    }
+
+    const convexMap = new Map(todos.map((item) => [item._id, item]));
+
+    const localIds = new Set(localTodosOrder.map((item) => item._id));
+    const convexIds = new Set(todos.map((item) => item._id));
+
+    const hasNewItems = [...convexIds].some((id) => !localIds.has(id));
+    const hasRemovedItems = [...localIds].some((id) => !convexIds.has(id));
+
+    // Check if any existing item properties have changed
+    const hasPropertyChanges = localTodosOrder.some((localItem) => {
+      const convexItem = convexMap.get(localItem._id);
+      if (!convexItem) return false;
+      return (
+        convexItem.title !== localItem.title ||
+        convexItem.isCompleted !== localItem.isCompleted ||
+        convexItem.description !== localItem.description
+      );
+    });
+
+    if (hasNewItems || hasRemovedItems) {
+      const preservedOrder = localTodosOrder
+        .filter((item) => convexIds.has(item._id))
+        .map((item) => convexMap.get(item._id)!);
+
+      const newItems = todos.filter((item) => !localIds.has(item._id));
+
+      setLocalTodosOrder([...preservedOrder, ...newItems]);
+    } else if (hasPropertyChanges) {
+      // Update existing items with latest data from Convex, preserve order
+      const updatedOrder = localTodosOrder.map((item) => {
+        const updated = convexMap.get(item._id);
+        return updated || item;
+      });
+      setLocalTodosOrder(updatedOrder);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todosKey]);
+
+  // Filter todos based on active filter
+  const filteredTodos =
+    localTodosOrder.length > 0
+      ? localTodosOrder.filter((task) => {
+          if (activeFilter === "Active") {
+            return !task.isCompleted;
+          }
+          if (activeFilter === "Completed") {
+            return task.isCompleted;
+          }
+          return true;
+        })
+      : todos.filter((task) => {
+          if (activeFilter === "Active") {
+            return !task.isCompleted;
+          }
+          if (activeFilter === "Completed") {
+            return task.isCompleted;
+          }
+          return true;
+        });
+
+  const handleCreateTodo = async () => {
+    if (todo.trim()) {
+      await createTask({
+        title: todo.trim(),
+        isCompleted: false,
+      });
+      setTodo("");
+    }
+  };
+
+  const handleClearCompleted = async () => {
+    await clearCompleted();
+  };
+
+  const handleFilterChange = (filter: Filter) => {
+    setActiveFilter(filter);
+  };
+
+  const handleDragEnd = useCallback(({ data }: { data: any[] }) => {
+    setLocalTodosOrder(data);
+  }, []);
+
+  const renderTodoItem = ({ item, drag, isActive }: RenderItemParams<any>) => {
+    const canDrag = true;
+
+    return (
+      <ScaleDecorator>
+        <TodoItem
+          id={item._id}
+          title={item.title}
+          isCompleted={item.isCompleted}
+          drag={canDrag ? drag : undefined}
+          isActive={isActive}
+        />
+      </ScaleDecorator>
+    );
+  };
+
+  const renderFooter = () => {
+    return (
+      <View style={styles.footer}>
+        <ThemedText style={styles.itemsLeftText}>
+          {itemsLeft} {itemsLeft === 1 ? "item" : "items"} left
+        </ThemedText>
+        <TouchableOpacity onPress={handleClearCompleted}>
+          <ThemedText style={styles.clearButtonText}>
+            Clear Completed
+          </ThemedText>
+        </TouchableOpacity>
+      </View>
+    );
+  };
+
   return (
     <ParallaxScrollView
-      headerBackgroundColor={{ light: "#A1CEDC", dark: "#1D3D47" }}
       headerImage={
         <Image
-          source={require("@/assets/images/partial-react-logo.png")}
-          style={styles.reactLogo}
+          source={
+            isDark
+              ? require("@/assets/imgs/background-dark.png")
+              : require("@/assets/imgs/background-light.png")
+          }
+          style={styles.backgroundImage}
+          contentFit="cover"
+          transition={150}
         />
       }
-    >
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-        <ThemeToggleButton />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit{" "}
-          <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText>{" "}
-          to see changes. Press{" "}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: "cmd + d",
-              android: "cmd + m",
-              web: "F12",
-            })}
-          </ThemedText>{" "}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction
-              title="Action"
-              icon="cube"
-              onPress={() => alert("Action pressed")}
+      overlayContent={
+        <View style={styles.container}>
+          <View style={styles.titleContainer}>
+            <Image
+              source={require("@/assets/imgs/TODO.svg")}
+              style={styles.logo}
             />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert("Share pressed")}
+            <ThemeToggleButton />
+          </View>
+          <ThemedView style={styles.inputContainer}>
+            <TouchableOpacity onPress={handleCreateTodo}>
+              <Ionicons name="radio-button-off" size={24} color="#E3E4F1" />
+            </TouchableOpacity>
+            <TextInput
+              placeholder="Create a todo..."
+              value={todo}
+              onChangeText={setTodo}
+              style={styles.input}
+              onSubmitEditing={handleCreateTodo}
+              returnKeyType="done"
             />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert("Delete pressed")}
+          </ThemedView>
+          {/* Drag and drop todo list */}
+          {/* This is still buggy on android device */}
+          <ThemedView style={styles.todoListContainer}>
+            <GestureHandlerRootView style={{ flex: 1 }}>
+              <DraggableFlatList
+                data={filteredTodos}
+                onDragEnd={handleDragEnd}
+                keyExtractor={(item) => item._id}
+                renderItem={renderTodoItem}
+                scrollEnabled={false}
+                ListFooterComponent={renderFooter}
+                activationDistance={10}
               />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+            </GestureHandlerRootView>
+          </ThemedView>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">
-            npm run reset-project
-          </ThemedText>{" "}
-          to get a fresh <ThemedText type="defaultSemiBold">app</ThemedText>{" "}
-          directory. This will move the current{" "}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{" "}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+          <ThemedView style={styles.filtersContainer}>
+            <TouchableOpacity
+              style={styles.filterButton}
+              onPress={() => handleFilterChange("All")}
+            >
+              <ThemedText
+                style={[
+                  styles.filterButtonText,
+                  activeFilter === "All" && styles.filterButtonTextActive,
+                ]}
+              >
+                All
+              </ThemedText>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.filterButton}
+              onPress={() => handleFilterChange("Active")}
+            >
+              <ThemedText
+                style={[
+                  styles.filterButtonText,
+                  activeFilter === "Active" && styles.filterButtonTextActive,
+                ]}
+              >
+                Active
+              </ThemedText>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.filterButton}
+              onPress={() => handleFilterChange("Completed")}
+            >
+              <ThemedText
+                style={[
+                  styles.filterButtonText,
+                  activeFilter === "Completed" && styles.filterButtonTextActive,
+                ]}
+              >
+                Completed
+              </ThemedText>
+            </TouchableOpacity>
+          </ThemedView>
+
+          <View style={styles.dragDropTextContainer}>
+            <ThemedText style={styles.dragDropText} type="default">
+              Drag and drop to reorder list
+            </ThemedText>
+          </View>
+        </View>
+      }
+    ></ParallaxScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  logo: {
+    width: 110,
+    height: 20,
+    alignSelf: "center",
+  },
   titleContainer: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    justifyContent: "space-between",
+    paddingBottom: 24,
   },
-  stepContainer: {
+  backgroundImage: {
+    width: "100%",
+    height: "100%",
+    zIndex: -1,
+  },
+  container: {
+    flex: 1,
+    backgroundColor: "transparent",
+    paddingTop: 16,
+    paddingHorizontal: 24,
+  },
+  inputContainer: {
     gap: 8,
-    marginBottom: 8,
+    marginVertical: 24,
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: "absolute",
+  input: {
+    padding: 8,
+    fontFamily: "Josefin Sans SemiBold",
+    fontSize: 16,
+  },
+  todoListContainer: {
+    borderRadius: 8,
+    // paddingHorizontal: 20,
+    // paddingVertical: 14,
+  },
+  footer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 20,
+    paddingHorizontal: 20,
+  },
+  itemsLeftText: {
+    fontSize: 14,
+    color: "#9495A5",
+  },
+  clearButtonText: {
+    fontSize: 14,
+    color: "#9495A5",
+  },
+  filtersContainer: {
+    borderRadius: 8,
+    marginVertical: 24,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingVertical: 20,
+    paddingHorizontal: 20,
+  },
+  filterButton: {
+    padding: 10,
+    borderRadius: 8,
+  },
+  filterButtonText: {
+    fontSize: 16,
+    color: "#9495A5",
+    fontWeight: "700",
+  },
+  filterButtonTextActive: {
+    color: "#3A7CFD",
+  },
+  dragDropTextContainer: {
+    alignItems: "center",
+    paddingTop: 40,
+    paddingBottom: 20,
+  },
+  dragDropText: {
+    fontSize: 16,
+    color: "#9495A5",
+    textAlign: "center",
   },
 });
