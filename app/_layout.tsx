@@ -31,7 +31,10 @@ const convex = convexUrl
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    "Josefin Sans": require("@/assets/fonts/josefin_sans.ttf"),
+    "Josefin Sans": require("@/assets/fonts/JosefinSans-Regular.ttf"),
+    "Josefin Sans Medium": require("@/assets/fonts/JosefinSans-Medium.ttf"),
+    "Josefin Sans SemiBold": require("@/assets/fonts/JosefinSans-SemiBold.ttf"),
+    "Josefin Sans Bold": require("@/assets/fonts/JosefinSans-Bold.ttf"),
   });
 
   useEffect(() => {

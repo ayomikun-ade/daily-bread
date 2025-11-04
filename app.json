@@ -29,7 +29,12 @@
       [
         "expo-font",
         {
-          "fonts": ["./assets/fonts/josefin_sans.ttf"]
+          "fonts": [
+            "./assets/fonts/JosefinSans-Regular.ttf",
+            "./assets/fonts/JosefinSans-Medium.ttf",
+            "./assets/fonts/JosefinSans-SemiBold.ttf",
+            "./assets/fonts/JosefinSans-Bold.ttf"
+          ]
         }
       ],
       "expo-router",

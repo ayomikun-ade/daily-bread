@@ -32,6 +32,8 @@ export default function HomeScreen() {
   const incompleteTodos = todos.filter((task) => !task.isCompleted);
   const itemsLeft = incompleteTodos.length;
 
+  const placeholderColor = isDark ? "#767992" : "#9495A5";
+
   // Create a stable comparison key from todos
   const todosKey = JSON.stringify(
     todos.map((t) => ({
@@ -198,13 +200,18 @@ export default function HomeScreen() {
           </View>
           <ThemedView style={styles.inputContainer}>
             <TouchableOpacity onPress={handleCreateTodo}>
-              <Ionicons name="radio-button-off" size={24} color="#E3E4F1" />
+              <Ionicons
+                name="radio-button-off"
+                size={24}
+                color={isDark ? "#393A4B" : "#E3E4F1"}
+              />
             </TouchableOpacity>
             <TextInput
               placeholder="Create a todo..."
               value={todo}
               onChangeText={setTodo}
-              style={styles.input}
+              style={[styles.input, { color: isDark ? "#C8CBE7" : "#494C6B" }]}
+              placeholderTextColor={placeholderColor}
               onSubmitEditing={handleCreateTodo}
               returnKeyType="done"
             />
@@ -313,7 +320,7 @@ const styles = StyleSheet.create({
   },
   input: {
     padding: 8,
-    fontFamily: "Josefin Sans SemiBold",
+    fontFamily: "Josefin Sans",
     fontSize: 16,
   },
   todoListContainer: {
@@ -352,7 +359,7 @@ const styles = StyleSheet.create({
   filterButtonText: {
     fontSize: 16,
     color: "#9495A5",
-    fontWeight: "700",
+    fontFamily: "Josefin Sans Bold",
   },
   filterButtonTextActive: {
     color: "#3A7CFD",
